@@ -30,7 +30,7 @@
   },
   "analytics_engine_datasets": [
     {
-      "binding": "cvpw-sink-analytics",
+      "binding": "ANALYTICS",
       "dataset": "cvpw-sink"
     }
   ],
