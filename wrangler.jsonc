@@ -1,56 +1,64 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "cvpw-sink",
-  "main": ".output/server/index.mjs",
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "cvpw-sink",
+	"main": ".output/server/index.mjs",
 	"vars": {
 		"NUXT_HOME_URL": "https://www.civilianpower.com/"
 	},
-  "assets": {
-    "binding": "ASSETS",
-    "directory": ".output/public",
-    "html_handling": "drop-trailing-slash"
-  },
-  "compatibility_date": "2025-05-08",
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
-  "keep_vars": true,
-  "upload_source_maps": true,
-  "observability": {
-    "logs": {
-      "enabled": true
-    },
-    "traces": {
-      "enabled": true
-    }
-  },
-  "ai": {
-    "binding": "AI",
-    "remote": true
-  },
-  "analytics_engine_datasets": [
-    {
-      "binding": "ANALYTICS",
-      "dataset": "cvpw-sink"
-    }
-  ],
-  "kv_namespaces": [
-    {
-      "binding": "KV",
-      "preview_id": "ef93d42dc4b34969bab404d2e80f8dd3",
-      "id": "7c30da37dcf14da48200a54da2d7f717" // IMPORTANT: Change this to your KV namespace ID
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "R2",
-      "preview_bucket_name": "sink",
-      "bucket_name": "cvpw-sink" // IMPORTANT: Change this to your R2 bucket name, or create one with `wrangler r2 bucket create sink`
-    }
-  ],
-  "triggers": {
-    "crons": ["0 0 * * *"] // Run backup task daily at 00:00 UTC
-  },
+	"assets": {
+		"binding": "ASSETS",
+		"directory": ".output/public",
+		"html_handling": "drop-trailing-slash"
+	},
+	"compatibility_date": "2025-05-08",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"keep_vars": true,
+	"upload_source_maps": true,
+	"observability": {
+		"logs": {
+			"enabled": true
+		},
+		"traces": {
+			"enabled": true
+		}
+	},
+	"ai": {
+		"binding": "AI",
+		"remote": true
+	},
+	"analytics_engine_datasets": [
+		{
+			"binding": "ANALYTICS",
+			"dataset": "cvpw-sink"
+		}
+	],
+	"kv_namespaces": [
+		{
+			"binding": "KV",
+			"preview_id": "ef93d42dc4b34969bab404d2e80f8dd3",
+			"id": "7c30da37dcf14da48200a54da2d7f717"
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "cvpw-sink",
+			"database_id": "bb743a1e-bbc1-4793-9728-b23ca51ed6c7",
+			"migrations_dir": "drizzle"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "R2",
+			"preview_bucket_name": "sink",
+			"bucket_name": "cvpw-sink"
+		}
+	],
+	"triggers": {
+		"crons": ["0 0 * * *"]
+	},
 	"routes": [
 		{
 			"pattern": "cvpw.us",
