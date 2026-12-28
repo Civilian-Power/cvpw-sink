@@ -107,6 +107,29 @@ jobs:
         if: steps.up.outputs.needed == 'true'
         run: pnpm install --frozen-lockfile
 
+      # Upstream's cloudflare.config.ts has no custom-domain setting, so the domain is added here
+      # at deploy time and never committed; the file stays identical to upstream and merges cleanly.
+      - name: Add this site's custom domain to the Cloudflare config
+        if: steps.up.outputs.needed == 'true'
+        run: |
+          F=cloudflare.config.ts
+          if ! grep -q "DEPLOY_WORKER_NAME" "$F"; then
+            echo "::error::$F doesn't read DEPLOY_WORKER_NAME, so it would deploy as a Worker named 'sink' — nothing was deployed."
+            exit 1
+          fi
+          if grep -qE "^[[:space:]]+domains:" "$F"; then
+            echo "::error::Upstream's $F now sets domains itself — update this workflow before deploying. Nothing was deployed."
+            exit 1
+          fi
+          LINES=$(grep -nE "^      entrypoint:" "$F" | cut -d: -f1)
+          if [ "$(printf '%s\n' "$LINES" | grep -c .)" != 1 ]; then
+            echo "::error::Couldn't find the one worker entrypoint line in $F to add the domain after — nothing was deployed."
+            exit 1
+          fi
+          DOMAINS=$(jq -cRn --arg d "$DEPLOY_DOMAINS" '$d | split(",") | map(gsub(" "; "")) | map(select(length > 0))')
+          sed -i "${LINES}a\\      domains: ${DOMAINS}," "$F"
+          grep -nE "^      (name|entrypoint|domains):" "$F"
+
       - name: Build
         if: steps.up.outputs.needed == 'true'
         run: pnpm run build
