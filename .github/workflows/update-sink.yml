@@ -107,32 +107,36 @@ jobs:
         if: steps.up.outputs.needed == 'true'
         run: pnpm install --frozen-lockfile
 
-      # Upstream's cloudflare.config.ts has no custom-domain setting, so the domain is added here
-      # at deploy time and never committed; the file stays identical to upstream and merges cleanly.
-      - name: Add this site's custom domain to the Cloudflare config
-        if: steps.up.outputs.needed == 'true'
-        run: |
-          F=cloudflare.config.ts
-          if ! grep -q "DEPLOY_WORKER_NAME" "$F"; then
-            echo "::error::$F doesn't read DEPLOY_WORKER_NAME, so it would deploy as a Worker named 'sink' — nothing was deployed."
-            exit 1
-          fi
-          if grep -qE "^[[:space:]]+domains:" "$F"; then
-            echo "::error::Upstream's $F now sets domains itself — update this workflow before deploying. Nothing was deployed."
-            exit 1
-          fi
-          LINES=$(grep -nE "^      entrypoint:" "$F" | cut -d: -f1)
-          if [ "$(printf '%s\n' "$LINES" | grep -c .)" != 1 ]; then
-            echo "::error::Couldn't find the one worker entrypoint line in $F to add the domain after — nothing was deployed."
-            exit 1
-          fi
-          DOMAINS=$(jq -cRn --arg d "$DEPLOY_DOMAINS" '$d | split(",") | map(gsub(" "; "")) | map(select(length > 0))')
-          sed -i "${LINES}a\\      domains: ${DOMAINS}," "$F"
-          grep -nE "^      (name|entrypoint|domains):" "$F"
-
       - name: Build
         if: steps.up.outputs.needed == 'true'
         run: pnpm run build
+
+      # Upstream's cloudflare.config.ts has no custom-domain setting. After the build, add this
+      # site's domain to the built Worker config (JSON) that `cf deploy --prebuilt` uploads.
+      # Nothing is committed, so the fork never edits upstream's files and every release merges cleanly.
+      - name: Add this site's custom domain to the built Worker config
+        if: steps.up.outputs.needed == 'true'
+        run: |
+          shopt -s nullglob
+          FILES=(.cloudflare/output/v1/workers/*/worker.config.json)
+          if [ "${#FILES[@]}" != 1 ]; then
+            echo "::error::Expected one built Worker config, found ${#FILES[@]} — upstream’s build output changed. Nothing was deployed."
+            exit 1
+          fi
+          F=${FILES[0]}
+          NAME=$(jq -r '.name // empty' "$F")
+          if [ "$NAME" != "$DEPLOY_WORKER_NAME" ]; then
+            echo "::error::The build is for a Worker named “$NAME”, not “$DEPLOY_WORKER_NAME” — nothing was deployed."
+            exit 1
+          fi
+          WANT=$(jq -cn --arg d "$DEPLOY_DOMAINS" '$d | split(",") | map(gsub(" "; "")) | map(select(length > 0))')
+          HAVE=$(jq -c '.domains // empty' "$F")
+          if [ -n "$HAVE" ] && [ "$HAVE" != "$WANT" ]; then
+            echo "::error::Upstream’s build now sets domains $HAVE; this site needs $WANT — nothing was deployed."
+            exit 1
+          fi
+          jq --argjson d "$WANT" '.domains = $d' "$F" > "$F.tmp" && mv "$F.tmp" "$F"
+          echo "Deploying Worker $(jq -r .name "$F") to $(jq -c .domains "$F")"
 
       - name: Apply D1 migrations and deploy to Cloudflare
         if: steps.up.outputs.needed == 'true'
